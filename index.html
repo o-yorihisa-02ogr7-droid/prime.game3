@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Prime Judge</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; margin-top: 50px; }
+    #numberDisplay { font-size: 48px; margin: 30px; }
+    button { font-size: 24px; padding: 10px 20px; margin: 10px; }
+    #result { font-size: 24px; margin-top: 30px; }
+  </style>
+</head>
+<body>
+  <h1>素数判定ゲーム</h1>
+  <div id="numberDisplay">---</div>
+  <button id="primeButton">素数</button>
+  <button id="notPrimeButton">素数じゃない</button>
+  <div id="result"></div>
+
+  <script>
+    // 君のApps Scriptの公開URLに置き換える
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzigYTOyFmKoT1nMf143rozG9EOCAaQhrFREM_sxdZ655UPwxZS32v3Ceb6w0p8V8ve3g/exec";
+
+    function isPrime(n){
+      if(n<2) return false;
+      for(let i=2;i*i<=n;i++){ if(n%i===0) return false; }
+      return true;
+    }
+
+    function generateNumber() {
+      const digits = Math.floor(Math.random() * 3) + 3; // 3,4,5桁
+      const min = Math.pow(10,digits-1);
+      const max = Math.pow(10,digits)-1;
+      return Math.floor(Math.random()*(max-min+1))+min;
+    }
+
+    let questions = [];
+    let current = 0;
+    let correctCount = 0;
+    let answered = false;
+    let currentNumber;
+    let timer;
+
+    function createQuestions(){
+      let primes = [];
+      let nonPrimes = [];
+      while(primes.length < 4){ 
+        let n = generateNumber(); 
+        if(isPrime(n) && !primes.includes(n)) primes.push(n);
+      }
+      while(primes.length + nonPrimes.length < 10){ 
+        let n = generateNumber(); 
+        if(!isPrime(n) && !nonPrimes.includes(n)) nonPrimes.push(n);
+      }
+      questions = primes.concat(nonPrimes);
+      questions.sort(()=>Math.random()-0.5);
+    }
+
+    createQuestions();
+
+    function sendAnswerToSheet(number, answer){
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({number:number, answer:answer}),
+        headers: {"Content-Type":"application/json"}
+      }).then(res => res.json())
+        .then(data => console.log(data))
+        .catch(err => console.log(err));
+    }
+
+    function nextQuestion(){
+      if(current>=questions.length){
+        document.getElementById("numberDisplay").textContent = "---";
+        document.getElementById("result").textContent = 
+          `正答数: ${correctCount} / ${questions.length}`;
+        return;
+      }
+      currentNumber = questions[current];
+      document.getElementById("numberDisplay").textContent = currentNumber;
+      answered = false;
+
+      // 1.5秒後に未回答は自動で次の問題
+      timer = setTimeout(()=>{
+        if(!answered){
+          current++;
+          nextQuestion();
+        }
+      },1500);
+    }
+
+    function answer(isPrimeAnswer){
+      if(answered) return;
+      answered = true;
+      clearTimeout(timer);
+      if(isPrime(currentNumber)===isPrimeAnswer) correctCount++;
+
+      // 回答データをスプレッドシートに送信
+      sendAnswerToSheet(currentNumber, isPrimeAnswer ? "素数" : "素数じゃない");
+
+      // 回答後1秒待機して次の問題
+      setTimeout(()=>{
+        current++;
+        nextQuestion();
+      },1000);
+    }
+
+    document.getElementById("primeButton").addEventListener("click",()=>{ answer(true); });
+    document.getElementById("notPrimeButton").addEventListener("click",()=>{ answer(false); });
+
+    nextQuestion();
+  </script>
+</body>
+</html>
